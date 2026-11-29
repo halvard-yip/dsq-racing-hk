@@ -8,35 +8,37 @@ st.markdown('''<style>.stApp{background:#0B1220;color:#F8FAFC} [data-testid="stS
 @st.cache_data
 def load(): return pd.read_csv(BASE/'data/coverage.csv',dtype={'race_id':str})
 df=load()
-st.sidebar.title('DSQ RACING HK')
-st.sidebar.caption('香港賽馬數據分析 · V1.1')
-page=st.sidebar.radio('Navigation / 導覽',['Overview','Jockeys','Trainers','Methodology'])
-if page=='Overview':
- st.markdown('<div class="hero"><div class="eyebrow">2025/26 · HISTORICAL ARCHIVE</div><h1>Beyond the Racetrack</h1><p>Hong Kong racing through data science · 香港賽馬數據研究</p></div>',unsafe_allow_html=True)
- for c,(label,value) in zip(st.columns(4),[('Jockeys 騎師',len(JOCKEYS)),('Trainers 練馬師',len(TRAINERS)),('Ride records 紀錄',f'{len(df):,}'),('Racecourses 馬場',df.venue.nunique())]): c.metric(label,value)
- st.subheader('Explore the archive / 探索數據')
- a,b=st.columns(2)
- with a:
-  st.image(str(BASE/'assets/jockeys/zac.png'),width=150); st.subheader('Jockey directory'); st.write('Historical participation and archive coverage.')
- with b:
-  st.image(str(BASE/'assets/trainers/shum.png'),width=150); st.subheader('Trainer directory'); st.write('Season participation and individual profiles.')
- st.caption('Use the sidebar to explore. Independent academic project; not affiliated with HKJC.')
-elif page=='Jockeys':
- st.title('Jockey Directory / 騎師檔案')
- people=sorted(JOCKEYS,key=lambda p:p[1]); p=st.selectbox('Profile / 檔案',people,format_func=lambda p:f'{p[1]} · {p[0]}'); sub=df[df.jockey==p[0]].copy()
- a,b=st.columns([1,3]); a.image(str(BASE/'assets/jockeys'/p[2]),width=170)
- with b:
-  st.header(p[1]+' · '+p[0]); c,d=st.columns(2); c.metric('Recorded rides',len(sub)); d.metric('Missing result records',int(sub.missing.sum()))
- st.subheader('Archive coverage by month / 每月紀錄')
- sub['month']=pd.to_datetime(sub.date,dayfirst=True).dt.strftime('%Y-%m'); st.bar_chart(sub.groupby('month').size())
- st.caption('Counts describe archive participation, not ability or future results.')
-elif page=='Trainers':
- st.title('Trainer Directory / 練馬師檔案'); p=st.selectbox('Profile / 檔案',sorted(TRAINERS,key=lambda p:p[1]),format_func=lambda p:f'{p[1]} · {p[0]}'); a,b=st.columns([1,3]); a.image(str(BASE/'assets/trainers'/p[2]),width=170)
- with b:
-  st.header(p[1]+' · '+p[0]); st.metric('Reported season starts / 出馬次數',p[3]); st.caption('Previously supplied season summary; not independently reconciled against full trainer records.')
-else:
- st.title('Research Methodology / 研究方法')
- st.write('Source: ten supplied historical jockey record files, 2025/26. Trainer totals are separately reported season summaries.')
- st.metric('Duplicate jockey/date/race keys',int(df.duplicated(['jockey','date','race_id']).sum())); st.metric('Blank result fields',int(df.missing.sum())); st.metric('Recorded observations',len(df))
- st.write('Only participation and archive coverage are retained. Blank results are not imputed. Selected participants are not the full racing population. Trainer and jockey totals overlap and must not be added. No odds, forecasts or selection tools are included.')
+st.title('DSQ RACING HK')
+st.caption('香港賽馬數據分析 · 2025/26 · V1.1')
+page=st.radio('Navigation / 導覽',['Jockey','Trainer','Jockey × Trainer'],horizontal=True,label_visibility='collapsed')
+st.divider()
+if page != 'Trainer':
+ j=st.selectbox('Select jockey 選擇騎師',sorted(JOCKEYS,key=lambda p:p[1]),format_func=lambda p:p[1]+' · '+p[0])
+if page != 'Jockey':
+ t=st.selectbox('Select trainer 選擇練馬師',sorted(TRAINERS,key=lambda p:p[1]),format_func=lambda p:p[1]+' · '+p[0])
+sub=df.copy()
+if page != 'Trainer': sub=sub[sub.jockey==j[0]]
+if page != 'Jockey': sub=sub[sub.trainer==t[0]]
+people=[('jockeys',j)] if page=='Jockey' else [('trainers',t)] if page=='Trainer' else [('jockeys',j),('trainers',t)]
+cols=st.columns([1]*len(people)+[3])
+for c,(folder,p) in zip(cols,people): c.image(str(BASE/'assets'/folder/p[2]),width=150)
+with cols[-1]:
+ st.header(' × '.join(p[1]+' · '+p[0] for _,p in people))
+ st.caption('Historical profile / 歷史檔案')
+st.subheader('Season summary 全季統計')
+n=len(sub)
+a,b=st.columns(2)
+a.metric('Archived records 紀錄',f'{n:,}')
+b.metric('Result field completeness 完整度',f'{100*(1-sub.missing.mean()):.1f}%' if n else 'N/A')
+if page=='Trainer':
+ st.metric('Reported season starts 全季出馬',t[3]); st.caption('Archive covers selected jockeys only; reported season total is separately supplied and not fully audited.')
+st.subheader('Racecourse coverage 馬場紀錄')
+rows=[]
+for venue,label in [('沙田','Sha Tin 沙田'),('跑馬地','Happy Valley 跑馬地')]:
+ count=int((sub.venue==venue).sum()); rows.append({'Racecourse 馬場':label,'Records 紀錄':count,'Share 比例':f'{100*count/n:.1f}%' if n else 'N/A'})
+rows.append({'Racecourse 馬場':'Overall 總計','Records 紀錄':n,'Share 比例':'100.0%' if n else 'N/A'})
+st.table(pd.DataFrame(rows).set_index('Racecourse 馬場'))
+if not n: st.caption('No matching observations in the selected archive; this does not establish absence of historical participation.')
+with st.expander('Data sources and limitations 數據來源與限制'):
+ st.write('Historical records from ten supplied jockey files. Percentages describe archive coverage only. Trainer totals overlap with jockey records. Missing results are not imputed. Independent academic project; not affiliated with HKJC.')
 st.divider(); st.caption('DSQ Racing HK · Independent Data Science Project · V1.1')

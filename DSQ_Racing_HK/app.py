@@ -43,7 +43,11 @@ def load():
 df=load()
 def label(p): return f"{p[0]} · {p[1]}"
 def portrait(folder,p,width=170):
-    st.image(str(BASE/'assets'/folder/p[2]),width=width)
+    path = BASE / 'assets' / folder / p[2]
+if path.is_file():
+    st.image(str(path), width=width)
+else:
+    st.warning(f"Missing portrait: {path}")
 def summary(n,values,rounded=False):
     a,b=st.columns(2)
     a.metric('Total records · 場次',n)
